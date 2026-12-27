@@ -2,12 +2,22 @@
 """Homepage journal teaser, blog listing cards, videos, about from Nextcloud."""
 from __future__ import annotations
 import os, re, shutil, sys
+from datetime import datetime
 from html import escape
 from pathlib import Path
 
 IMG_SRC_RE = re.compile(r'<img\b[^>]*?\bsrc=["\']([^"\']+)["\']', re.I)
 H1_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.I | re.S)
 TIME_RE = re.compile(r'<time[^>]*datetime=["\']([^"\']+)["\']', re.I)
+KICKER_RE = re.compile(r'<p\b[^>]*\bclass=["\'][^"\']*\bkicker\b[^"\']*["\'][^>]*>(.*?)</p>', re.I | re.S)
+ARTICLE_OPEN_RE = re.compile(r"<article\b([^>]*)>", re.I)
+CLASS_ATTR_RE = re.compile(r'\bclass=["\']([^"\']*)["\']', re.I)
+MONTHS = {
+    "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
+    "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6, "jul": 7, "july": 7,
+    "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
+}
 YT_RE = re.compile(r"(?:youtu\.be/|v=|embed/|shorts/)([A-Za-z0-9_-]{11})")
 JOURNAL_START = "<!-- journal:start -->"
 JOURNAL_END = "<!-- journal:end -->"
@@ -85,6 +95,58 @@ def strip_file(path, log):
         write_html(path, new)
         log("stripped stock copy in %s" % path)
 
+def _naive(dt):
+    return dt.replace(tzinfo=None) if dt.tzinfo else dt
+
+def _parse_pub_date(value):
+    if not value:
+        return None
+    value = value.strip()
+    try:
+        return _naive(datetime.fromisoformat(value.replace("Z", "+00:00")))
+    except ValueError:
+        pass
+    m = re.fullmatch(r"(\d{1,2})\s+([A-Za-z]+)\.?,?\s+(\d{4})", value)
+    if not m:
+        m = re.fullmatch(r"([A-Za-z]+)\.?\s+(\d{1,2}),?\s+(\d{4})", value)
+        if not m:
+            return None
+        month = MONTHS.get(m.group(1).lower())
+        day, year = int(m.group(2)), int(m.group(3))
+    else:
+        day, year = int(m.group(1)), int(m.group(3))
+        month = MONTHS.get(m.group(2).lower())
+    if not month:
+        return None
+    try:
+        return datetime(year, month, day)
+    except ValueError:
+        return None
+
+def _kicker_date(html):
+    km = KICKER_RE.search(html)
+    if not km:
+        return None
+    text = re.sub(r"<[^>]+>", " ", km.group(1))
+    text = re.sub(r"\s+", " ", text).strip()
+    head = re.split(r"\s*[·•|]\s*", text, maxsplit=1)[0]
+    return _parse_pub_date(head)
+
+def _post_date(html):
+    tm = TIME_RE.search(html)
+    if tm:
+        parsed = _parse_pub_date(tm.group(1))
+        if parsed:
+            return parsed
+    return _kicker_date(html)
+
+def _is_post_page(html):
+    for m in ARTICLE_OPEN_RE.finditer(html):
+        cm = CLASS_ATTR_RE.search(m.group(1))
+        if cm and "post" in cm.group(1).split():
+            return True
+    return False
+
 def iter_posts(root):
     blog = root / "blog"
     if not blog.is_dir():
@@ -97,13 +159,15 @@ def iter_posts(root):
         if not page.is_file():
             continue
         html = page.read_text(encoding="utf-8", errors="ignore")
-        tm = TIME_RE.search(html)
+        if not _is_post_page(html):
+            continue
+        published = _post_date(html)
         posts.append({
             "slug": d.name,
             "title": _title(html, d.name),
             "img": _abs_img(_first_img(html), d.name, root),
             "href": "/blog/%s/" % d.name,
-            "sort": (tm.group(1) if tm else "") + str(page.stat().st_mtime),
+            "sort": (published or datetime.min, page.stat().st_mtime),
         })
     posts.sort(key=lambda p: p["sort"], reverse=True)
     return posts
