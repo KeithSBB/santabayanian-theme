@@ -3,7 +3,7 @@
 from __future__ import annotations
 import os, re, shutil, sys
 from datetime import datetime
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 
 IMG_SRC_RE = re.compile(r'<img\b[^>]*?\bsrc=["\']([^"\']+)["\']', re.I)
@@ -38,7 +38,7 @@ STOCK_COPY = [
 def _title(html, fallback):
     m = H1_RE.search(html)
     if m:
-        return re.sub(r"<[^>]+>", "", m.group(1)).strip() or fallback
+        return unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip() or fallback
     return fallback.replace("-", " ").title()
 
 def _first_img(html):

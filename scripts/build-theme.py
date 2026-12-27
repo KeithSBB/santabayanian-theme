@@ -2,6 +2,7 @@
 """Copy Nextcloud Website/theme media into the public site."""
 from __future__ import annotations
 import json, os, re, shutil, subprocess, sys, time
+from html import escape, unescape
 from pathlib import Path
 
 ROOT = Path(os.environ.get("BLOG_WEBROOT", os.environ.get("THEME_WEBROOT", "/var/www/santabayanian")))
@@ -166,7 +167,7 @@ def strip_player_copy(html):
 def album_title(html, slug):
     m = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.I | re.S)
     if m:
-        return re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        return unescape(re.sub(r"<[^>]+>", "", m.group(1))).strip()
     return slug.replace("-", " ").title()
 
 def published_releases():
@@ -202,7 +203,7 @@ def recent_block(items, limit=3):
             '        <img src="%s" alt="%s">\n'
             '        <h3>%s</h3>\n'
             '      </a>\n'
-            '    </article>\n' % (it["slug"], it["cover"], it["title"], it["title"])
+            '    </article>\n' % (it["slug"], it["cover"], escape(it["title"]), escape(it["title"]))
         )
     inner = "".join(cards) if cards else "    <p class=\"lede\">New recordings will appear here when a release is published.</p>\n"
     return RECENT_START + "\n" + inner + RECENT_END
