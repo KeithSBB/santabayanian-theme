@@ -142,6 +142,67 @@ class LatestBlogPostTests(unittest.TestCase):
         self.assertNotIn("/blog/new-website/", block)
         self.assertNotIn("/blog/music/", block)
 
+    def test_sync_home_single_escapes_html_entities_in_post_title(self):
+        post = self.root / "blog" / "started-new-project" / "index.html"
+        write_page(
+            post,
+            post_html(
+                "I&#x27;ve started a new music project: 7/4",
+                '14 Nov 2026 · <a href="/blog/music/">Music</a>',
+            ).replace(
+                "</article>",
+                '  <img src="/images/site/contact.jpg" alt="">\n</article>',
+            ),
+            mtime=2_000_000_000,
+        )
+        home = self.root / "index.html"
+        home.write_text(
+            "<html><body>\n"
+            "<!-- home-video:start -->\n<!-- home-video:end -->\n"
+            "<!-- journal:start -->\n<!-- journal:end -->\n"
+            "</body></html>\n",
+            encoding="utf-8",
+        )
+        site_content.sync_home(self.root, lambda msg: None)
+        html = home.read_text(encoding="utf-8")
+        start = html.index("<!-- journal:start -->")
+        end = html.index("<!-- journal:end -->")
+        block = html[start:end]
+        self.assertIn('alt="I&#x27;ve started a new music project: 7/4"', block)
+        self.assertIn("<h3>I&#x27;ve started a new music project: 7/4</h3>", block)
+        self.assertNotIn("I&amp;#x27;ve", block)
+        self.assertEqual(site_content._title(post.read_text(encoding="utf-8"), "fallback"), "I've started a new music project: 7/4")
+
+    def test_sync_home_single_escapes_amp_and_quot_in_post_title(self):
+        write_page(
+            self.root / "blog" / "amp-quot" / "index.html",
+            post_html(
+                "Rock &amp; Roll &quot;Live&quot;",
+                '14 Nov 2026 · <a href="/blog/music/">Music</a>',
+            ).replace(
+                "</article>",
+                '  <img src="/images/site/contact.jpg" alt="">\n</article>',
+            ),
+            mtime=2_000_000_000,
+        )
+        home = self.root / "index.html"
+        home.write_text(
+            "<html><body>\n"
+            "<!-- home-video:start -->\n<!-- home-video:end -->\n"
+            "<!-- journal:start -->\n<!-- journal:end -->\n"
+            "</body></html>\n",
+            encoding="utf-8",
+        )
+        site_content.sync_home(self.root, lambda msg: None)
+        html = home.read_text(encoding="utf-8")
+        start = html.index("<!-- journal:start -->")
+        end = html.index("<!-- journal:end -->")
+        block = html[start:end]
+        self.assertIn('alt="Rock &amp; Roll &quot;Live&quot;"', block)
+        self.assertIn("<h3>Rock &amp; Roll &quot;Live&quot;</h3>", block)
+        self.assertNotIn("&amp;amp;", block)
+        self.assertNotIn("&amp;quot;", block)
+
 
 if __name__ == "__main__":
     unittest.main()
