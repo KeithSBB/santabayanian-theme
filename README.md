@@ -19,12 +19,26 @@ This repository is the **source of truth** for website chrome. Nextcloud holds t
 
 ## Deploy
 
+Public files go into the nginx webroot. Build scripts and systemd unit templates stay outside it, under `/opt/santabayanian-theme` (override with `APP_DIR` / `SCRIPT_DIR` / `DEPLOY_DIR`).
+
 ```bash
 cd ~/santabayanian-theme
 git pull
-sudo bash deploy-theme.sh . /mnt/data/santabayanian
-sudo -u nginx python3 /mnt/data/santabayanian/scripts/build-theme.py
-sudo -u nginx python3 /mnt/data/santabayanian/scripts/site_content.py
+sudo bash deploy-theme.sh . /var/www/santabayanian
+sudo -u nginx python3 /opt/santabayanian-theme/scripts/build-theme.py
+sudo -u nginx python3 /opt/santabayanian-theme/scripts/site_content.py
+```
+
+Install or refresh the oneshot builder on the host:
+
+```bash
+sudo cp /opt/santabayanian-theme/deploy/theme-builder/theme-builder.service /etc/systemd/system/
+sudo cp /opt/santabayanian-theme/deploy/theme-builder/theme-builder.timer /etc/systemd/system/
+sudo cp /opt/santabayanian-theme/deploy/theme-builder/theme-builder.path /etc/systemd/system/
+sudo cp /opt/santabayanian-theme/deploy/theme-builder/about-builder.path /etc/systemd/system/
+sudo cp /opt/santabayanian-theme/deploy/theme-builder/videos-builder.path /etc/systemd/system/
+sudo cp /opt/santabayanian-theme/deploy/theme-builder/theme-builder.env /etc/santabayanian/theme-builder.env
+sudo systemctl daemon-reload
 ```
 
 ## Edit the About page
