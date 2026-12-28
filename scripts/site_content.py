@@ -5,6 +5,7 @@ import os, re, shutil, sys
 from datetime import datetime
 from html import escape, unescape
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 IMG_SRC_RE = re.compile(r'<img\b[^>]*?\bsrc=["\']([^"\']+)["\']', re.I)
 H1_RE = re.compile(r"<h1[^>]*>(.*?)</h1>", re.I | re.S)
@@ -167,6 +168,7 @@ def iter_posts(root):
             "title": _title(html, d.name),
             "img": _abs_img(_first_img(html), d.name, root),
             "href": "/blog/%s/" % d.name,
+            "published": published,
             "sort": (published or datetime.min, page.stat().st_mtime),
         })
     posts.sort(key=lambda p: p["sort"], reverse=True)
@@ -604,6 +606,75 @@ def sync_videos(root, log):
     write_html(dest, html)
     log("rewrote videos page with Nextcloud-only embeds")
 
+SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
+CORE_PAGES = (
+    ("/", "index.html"),
+    ("/about/", "about/index.html"),
+    ("/albums/", "albums/index.html"),
+    ("/blog/", "blog/index.html"),
+    ("/videos/", "videos/index.html"),
+    ("/contact/", "contact/index.html"),
+)
+
+def site_origin():
+    origin = (os.environ.get("BLOG_ORIGIN") or "https://santabayanian.com").strip()
+    return (origin or "https://santabayanian.com").rstrip("/")
+
+def iter_album_slugs(root):
+    albums = root / "albums"
+    if not albums.is_dir():
+        return []
+    slugs = []
+    for d in albums.iterdir():
+        if not d.is_dir() or d.name.startswith("."):
+            continue
+        if (d / "index.html").is_file():
+            slugs.append(d.name)
+    slugs.sort()
+    return slugs
+
+def sitemap_entries(root):
+    entries = []
+    for path, rel in CORE_PAGES:
+        if (root / rel).is_file():
+            entries.append((path, None))
+    for slug in iter_album_slugs(root):
+        entries.append(("/albums/%s/" % slug, None))
+    posts = sorted(iter_posts(root), key=lambda p: p["slug"])
+    for post in posts:
+        published = post.get("published")
+        lastmod = published.strftime("%Y-%m-%d") if published else None
+        entries.append((post["href"], lastmod))
+    return entries
+
+def render_sitemap(root):
+    origin = site_origin()
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="%s">' % SITEMAP_NS,
+    ]
+    for path, lastmod in sitemap_entries(root):
+        loc = xml_escape(origin + path)
+        if lastmod:
+            lines.append("  <url><loc>%s</loc><lastmod>%s</lastmod></url>" % (loc, xml_escape(lastmod)))
+        else:
+            lines.append("  <url><loc>%s</loc></url>" % loc)
+    lines.append("</urlset>")
+    return "\n".join(lines) + "\n"
+
+def write_sitemap(root, log):
+    dest = root / "sitemap.xml"
+    xml = render_sitemap(root)
+    if dest.is_file():
+        try:
+            if dest.read_text(encoding="utf-8") == xml:
+                log("sitemap.xml unchanged")
+                return
+        except OSError:
+            pass
+    write_html(dest, xml)
+    log("wrote sitemap.xml")
+
 def run(root, blog_nc, log):
     fix_blog_index_cards(root, log)
     sync_home(root, log)
@@ -611,6 +682,7 @@ def run(root, blog_nc, log):
     sync_about(root, log)
     for rel in ("contact/index.html", "blog/index.html"):
         strip_file(root / rel, log)
+    write_sitemap(root, log)
 
 if __name__ == "__main__":
     root = Path(os.environ.get("BLOG_WEBROOT", os.environ.get("THEME_WEBROOT", "/var/www/santabayanian")))
