@@ -42,7 +42,25 @@ class DeployWebrootTests(unittest.TestCase):
             self.assertFalse((dest / "scripts").exists())
             self.assertFalse((dest / "deploy").exists())
             self.assertTrue((dest / "css" / "theme.css").is_file())
+            self.assertTrue((dest / "robots.txt").is_file())
             self.assertTrue((app_dir / "deploy" / "theme-builder" / "theme-builder.service").is_file())
+
+    def test_deploy_does_not_overwrite_generated_sitemap(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            dest = tmp_path / "webroot"
+            app_dir = tmp_path / "app"
+            dest.mkdir()
+            generated = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                "  <url><loc>https://santabayanian.com/blog/started-new-project/</loc></url>\n"
+                "</urlset>\n"
+            )
+            (dest / "sitemap.xml").write_text(generated, encoding="utf-8")
+            run_deploy(dest, app_dir)
+            self.assertEqual((dest / "sitemap.xml").read_text(encoding="utf-8"), generated)
+            self.assertTrue((dest / "robots.txt").is_file())
 
     def test_deploy_removes_stale_webroot_scripts_and_deploy(self):
         with tempfile.TemporaryDirectory() as tmp:
