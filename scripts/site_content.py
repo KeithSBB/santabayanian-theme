@@ -468,8 +468,6 @@ def sync_about(root, log):
             page += inner
     else:
         page = replace_markers(page, ABOUT_START, ABOUT_END, html_body + "\n")
-        if meta.get("title") and "<title>" in page:
-            page = re.sub(r"<title>[^<]*</title>", "<title>%s \u2014 Santa Bayanian</title>" % escape(meta["title"]), page, count=1)
     write_html(dest, page)
     log("wrote about from markdown")
 
@@ -592,7 +590,19 @@ def sync_videos(root, log):
         html = (
             "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\">"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-            "<title>Videos \u2014 Santa Bayanian</title>"
+            "<title>Videos \u2014 Santa Bayanian Bayan Performances by Keith Smith</title>"
+            "<meta name=\"description\" content=\"Watch Santa Bayanian performance videos of original bayan music by Keith Smith, composed and recorded in Santa Barbara, California.\">"
+            "<link rel=\"canonical\" href=\"https://santabayanian.com/videos/\">"
+            "<meta property=\"og:type\" content=\"website\">"
+            "<meta property=\"og:site_name\" content=\"Santa Bayanian\">"
+            "<meta property=\"og:title\" content=\"Videos \u2014 Santa Bayanian Bayan Performances by Keith Smith\">"
+            "<meta property=\"og:description\" content=\"Watch Santa Bayanian performance videos of original bayan music by Keith Smith, composed and recorded in Santa Barbara, California.\">"
+            "<meta property=\"og:url\" content=\"https://santabayanian.com/videos/\">"
+            "<meta property=\"og:image\" content=\"https://santabayanian.com/images/site/mascot.png\">"
+            "<meta name=\"twitter:card\" content=\"summary_large_image\">"
+            "<meta name=\"twitter:title\" content=\"Videos \u2014 Santa Bayanian Bayan Performances by Keith Smith\">"
+            "<meta name=\"twitter:description\" content=\"Watch Santa Bayanian performance videos of original bayan music by Keith Smith, composed and recorded in Santa Barbara, California.\">"
+            "<meta name=\"twitter:image\" content=\"https://santabayanian.com/images/site/mascot.png\">"
             "<link rel=\"stylesheet\" href=\"/css/site.css\">"
             "<link rel=\"stylesheet\" href=\"/css/theme.css\"></head>"
             "<body><main id=\"content\"></main>"
@@ -601,8 +611,6 @@ def sync_videos(root, log):
         )
     html = replace_main(html, main)
     html = strip_stock_copy(html)
-    if "<title>" in html:
-        html = re.sub(r"<title>[^<]*</title>", "<title>Videos \u2014 Santa Bayanian</title>", html, count=1)
     write_html(dest, html)
     log("rewrote videos page with Nextcloud-only embeds")
 
